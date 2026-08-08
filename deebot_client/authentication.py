@@ -472,7 +472,16 @@ class Authenticator:
         config: RestConfiguration,
         account_id: str,
         password_hash: str,
+        *,
+        credentials: Credentials | None = None,
     ) -> None:
+        """Initialise the authenticator.
+
+        A previously obtained ``credentials`` value may be passed to restore a
+        saved session. It is reused as-is until it expires, letting callers that
+        persist credentials avoid an extra ``login()`` on start-up (which, for
+        accounts with device verification enabled, triggers a fresh challenge).
+        """
         self._auth_client = _AuthClient(
             config,
             account_id,
@@ -483,9 +492,14 @@ class Authenticator:
         self._on_credentials_changed: set[
             Callable[[Credentials], Coroutine[Any, Any, None]]
         ] = set()
-        self._credentials: Credentials | None = None
+        self._credentials: Credentials | None = credentials
         self._refresh_handle: asyncio.TimerHandle | None = None
         self._tasks: set[asyncio.Future[Any]] = set()
+
+    @property
+    def credentials(self) -> Credentials | None:
+        """Return the current credentials, if the client is authenticated."""
+        return self._credentials
 
     async def authenticate(self, *, force: bool = False) -> Credentials:
         """Authenticate on ecovacs servers."""

@@ -217,6 +217,33 @@ async def test_authenticator_authenticate(rest_config: RestConfiguration) -> Non
         assert not on_changed_called.is_set()
 
 
+async def test_authenticator_restores_credentials(
+    rest_config: RestConfiguration,
+) -> None:
+    """Restored credentials are reused without calling login()."""
+    restored = Credentials("restored-token", "user_id", int(time.time() + 123456789))
+
+    with patch("deebot_client.authentication._AuthClient", spec_set=True) as api_client:
+        login_mock: AsyncMock = api_client.return_value.login
+        authenticator = Authenticator(
+            rest_config, "test", "test", credentials=restored
+        )
+
+        # The restored credentials are exposed and returned without login()
+        assert authenticator.credentials == restored
+        assert (await authenticator.authenticate()) == restored
+        login_mock.assert_not_called()
+
+        # force=True still performs a fresh login
+        login_mock.return_value = Credentials(
+            "fresh-token", "user_id", int(time.time() + 123456789)
+        )
+        assert (await authenticator.authenticate(force=True)) == login_mock.return_value
+        login_mock.assert_awaited_once()
+
+        await authenticator.teardown()
+
+
 @pytest.mark.parametrize(
     (
         "country",
